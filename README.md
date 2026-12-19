@@ -1,5 +1,7 @@
 # Aristel AN1912 Door Intercom for Home Assistant
 
+> **Unofficial.** This project is not affiliated with, endorsed by or supported by Aristel or LiveCloud. Use it at your own risk.
+
 An unofficial Home Assistant integration for the Aristel AN1912 4G door intercom. It adds two buttons:
 
 - **Open pedestrian gate** (door 1)
@@ -52,3 +54,7 @@ pytest
 ```
 
 The tests run against a fake cloud server (`tests/fake_cloud.py`) that checks the session cookie and the request signatures.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
