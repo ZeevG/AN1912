@@ -1,0 +1,63 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in to the Door Intercom cloud",
+        "description": "Use the phone number you log in to the Door Intercom app with. The cloud will text you a code.",
+        "data": {
+          "phone": "Phone number",
+          "country": "Country code",
+          "dial_code": "Dialling code",
+          "host": "Cloud server"
+        },
+        "data_description": {
+          "phone": "For example 0412 345 678.",
+          "country": "Two letters, for example AU.",
+          "dial_code": "The international dialling code without +, for example 61.",
+          "host": "Leave as is for the Australian server (\"Server 4\" in the app)."
+        }
+      },
+      "sms": {
+        "title": "Enter the SMS code",
+        "description": "A code was sent to {user_id}.",
+        "data": { "sms_code": "SMS code" }
+      },
+      "device": {
+        "title": "Choose your intercom",
+        "data": { "device_id": "Intercom" }
+      },
+      "device_manual": {
+        "title": "Enter the intercom's device ID",
+        "description": "The intercom list couldn't be read from the cloud. Enter the device ID, the number shown under the intercom's name in the Door Intercom app.",
+        "data": { "device_id": "Device ID" }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "The saved login for {user_id} has expired. Press Submit to get a new SMS code."
+      },
+      "reauth_sms": {
+        "title": "Enter the SMS code",
+        "description": "A code was sent to {user_id}.",
+        "data": { "sms_code": "SMS code" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Can't reach the intercom cloud.",
+      "sms_failed": "The cloud didn't send a code. Check the phone number and country.",
+      "invalid_phone": "That doesn't look like a phone number.",
+      "invalid_code": "That code didn't work. Check it and try again.",
+      "invalid_device": "The device ID is a number.",
+      "unknown": "Unexpected error. See the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This intercom is already set up.",
+      "reauth_successful": "Logged in again."
+    }
+  },
+  "entity": {
+    "button": {
+      "open_pedestrian_gate": { "name": "Open pedestrian gate" },
+      "open_vehicle_gate": { "name": "Open vehicle gate" }
+    }
+  }
+}
