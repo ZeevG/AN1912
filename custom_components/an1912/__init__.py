@@ -13,6 +13,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import AN1912AuthError, AN1912Client, AN1912ConnectionError, AN1912Error, Session
+from .preview import VideoPreview
 from .const import (
     CONF_AUTO_LOGIN_TOKEN,
     CONF_USER_ID,
@@ -22,7 +23,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BUTTON]
+PLATFORMS = [Platform.BUTTON, Platform.CAMERA]
 
 
 @dataclass
@@ -30,6 +31,7 @@ class AN1912Data:
     """Runtime state for one config entry."""
 
     client: AN1912Client
+    preview: VideoPreview
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -56,7 +58,10 @@ async def async_renew(hass: HomeAssistant, entry: AN1912ConfigEntry) -> None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: AN1912ConfigEntry) -> bool:
     """Set up the intercom from a config entry."""
-    entry.runtime_data = AN1912Data(client=AN1912Client(entry.data.get(CONF_HOST, DEFAULT_HOST)))
+    entry.runtime_data = AN1912Data(
+        client=AN1912Client(entry.data.get(CONF_HOST, DEFAULT_HOST)),
+        preview=VideoPreview(hass, entry),
+    )
 
     try:
         await async_renew(hass, entry)
@@ -89,4 +94,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: AN1912ConfigEntry) -> bo
 
 async def async_unload_entry(hass: HomeAssistant, entry: AN1912ConfigEntry) -> bool:
     """Unload a config entry."""
+    await entry.runtime_data.preview.stop()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

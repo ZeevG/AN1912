@@ -21,7 +21,16 @@ class FakeCloud:
         self.valid_tokens = {"tok-1"}
         self.rotate_to: str | None = None  # next login_auto hands out this token
         self.sess_key = "S" * 28
-        self.devices = [{"dev_id": int(DEVICE_ID), "dev_name": "Front gate intercom", "op_type": 1}]
+        self.devices = [
+            {
+                "dev_id": int(DEVICE_ID),
+                "dev_name": "Front gate intercom",
+                "op_type": 1,
+                "dev_sn": "CN22000000000000",
+                "dev_nvs": 2048001,
+                "dev_login_addr": "127.0.0.1",
+            }
+        ]
         self.device_list_works = True
         self.sms_sent: list[str] = []
         self.unlocks: list[int] = []

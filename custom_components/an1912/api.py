@@ -253,34 +253,7 @@ class AN1912Client:
         async with self._new_http() as http:
             session = await self._login_auto(http, user_id, auto_login_token)
             try:
-                sso = await self._call(
-                    http,
-                    "get_login_sso_token UserSys",
-                    "/UserWebClient/auth/get_login_sso_token",
-                    query={"sys_name": "UserSys"},
-                )
-                if sso.get("result") != 0 or not sso.get("sso_token"):
-                    raise AN1912Error("get_login_sso_token UserSys", sso.get("result"))
-                login = await self._call(
-                    http,
-                    "user_login_sso",
-                    "/User-Sys/user_login_sso.do",
-                    form={
-                        "userid": user_id,
-                        "validate_code": "",
-                        "phone_key": f"doorintercom_{uuid.uuid4()}",
-                        "os_type": "android",
-                        "country": country,
-                        "sso_token": sso["sso_token"],
-                        "signature": usersys_login_signature(user_id),
-                    },
-                )
-                # The app treats -129 as success here too.
-                if login.get("result") not in (0, -129):
-                    raise AN1912Error("user_login_sso", login.get("result"))
-                data = await self._call(
-                    http, "get_dev_list", "/User-Sys/get_dev_list.do", form={"group_id": "-1"}
-                )
+                entries = await self._dev_list_entries(http, user_id, country)
             except AN1912ConnectionError:
                 raise
             except AN1912Error as err:
@@ -288,12 +261,65 @@ class AN1912Client:
                 return session, []
             devices = [
                 Device(str(entry["dev_id"]), entry.get("dev_name") or f"Intercom {entry['dev_id']}")
-                for entry in data.get("dev_list") or []
+                for entry in entries
                 if entry.get("dev_id") is not None
             ]
             if not devices:
-                _LOGGER.warning("Intercom list was empty (reply keys: %s)", sorted(data))
+                _LOGGER.warning("Intercom list was empty")
             return session, devices
+
+    async def video_login(
+        self, user_id: str, auto_login_token: str, country: str, device_id: str
+    ) -> tuple[Session, dict[str, Any]]:
+        """Renew the login and return the device-list entry for one intercom.
+
+        The entry has what the video relay needs (``dev_login_addr``,
+        ``dev_nvs``, ``dev_sn``, ``op_type``). The relay ticket is keyed by
+        the ``lc_sess_key`` of the returned session, so use it right away.
+        """
+        async with self._new_http() as http:
+            session = await self._login_auto(http, user_id, auto_login_token)
+            entries = await self._dev_list_entries(http, user_id, country)
+        for entry in entries:
+            if str(entry.get("dev_id")) == str(device_id):
+                return session, entry
+        raise AN1912Error("get_dev_list", message=f"intercom {device_id} isn't on this account")
+
+    async def _dev_list_entries(
+        self, http: aiohttp.ClientSession, user_id: str, country: str
+    ) -> list[dict[str, Any]]:
+        """Log in to UserSys over SSO and return the raw ``dev_list``."""
+        sso = await self._call(
+            http,
+            "get_login_sso_token UserSys",
+            "/UserWebClient/auth/get_login_sso_token",
+            query={"sys_name": "UserSys"},
+        )
+        if sso.get("result") != 0 or not sso.get("sso_token"):
+            raise AN1912Error("get_login_sso_token UserSys", sso.get("result"))
+        login = await self._call(
+            http,
+            "user_login_sso",
+            "/User-Sys/user_login_sso.do",
+            form={
+                "userid": user_id,
+                "validate_code": "",
+                "phone_key": f"doorintercom_{uuid.uuid4()}",
+                "os_type": "android",
+                "country": country,
+                "sso_token": sso["sso_token"],
+                "signature": usersys_login_signature(user_id),
+            },
+        )
+        # The app treats -129 as success here too.
+        if login.get("result") not in (0, -129):
+            raise AN1912Error("user_login_sso", login.get("result"))
+        data = await self._call(
+            http, "get_dev_list", "/User-Sys/get_dev_list.do", form={"group_id": "-1"}
+        )
+        if "dev_list" not in data:
+            raise AN1912Error("get_dev_list", data.get("result"))
+        return data.get("dev_list") or []
 
     # ---- Gate --------------------------------------------------------
 

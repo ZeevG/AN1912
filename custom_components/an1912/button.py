@@ -51,7 +51,35 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the two gate buttons."""
-    async_add_entities(AN1912GateButton(entry, desc) for desc in BUTTONS)
+    async_add_entities(
+        [*(AN1912GateButton(entry, desc) for desc in BUTTONS), AN1912VideoButton(entry)]
+    )
+
+
+def _device_info(entry: AN1912ConfigEntry) -> DeviceInfo:
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.data[CONF_DEVICE_ID])},
+        name=entry.data.get(CONF_DEVICE_NAME) or "AN1912 intercom",
+        manufacturer="Aristel",
+        model="AN1912",
+    )
+
+
+class AN1912VideoButton(ButtonEntity):
+    """Starts a 30-second live video preview on the camera entity."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "start_video"
+    _attr_icon = "mdi:cctv"
+
+    def __init__(self, entry: AN1912ConfigEntry) -> None:
+        self._entry = entry
+        self._attr_unique_id = f"{entry.data[CONF_DEVICE_ID]}_start_video"
+        self._attr_device_info = _device_info(entry)
+
+    async def async_press(self) -> None:
+        """Start the preview. It stops by itself after 30 seconds."""
+        await self._entry.runtime_data.preview.start()
 
 
 class AN1912GateButton(ButtonEntity):
@@ -65,12 +93,7 @@ class AN1912GateButton(ButtonEntity):
         self._entry = entry
         device_id = entry.data[CONF_DEVICE_ID]
         self._attr_unique_id = f"{device_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            name=entry.data.get(CONF_DEVICE_NAME) or "AN1912 intercom",
-            manufacturer="Aristel",
-            model="AN1912",
-        )
+        self._attr_device_info = _device_info(entry)
 
     async def async_press(self) -> None:
         """Send the open command for this gate."""

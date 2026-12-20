@@ -22,3 +22,8 @@ LOCK_VEHICLE = 2
 # login_auto keeps the session alive without a new SMS. The token is issued
 # for 7 days, so renewing once a day leaves plenty of margin.
 TOKEN_RENEW_INTERVAL_HOURS = 24
+
+# Video preview: how long one button press streams for (the intercom is on
+# 4G data, so video never runs unattended), and the frame rate shown in HA.
+PREVIEW_SECONDS = 30
+PREVIEW_FPS = 4
