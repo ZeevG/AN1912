@@ -10,11 +10,17 @@ Usage:
   python3 an1912_cli.py refresh                                  # new session, no SMS
   python3 an1912_cli.py devices                                  # list intercoms
   python3 an1912_cli.py open --device 1234567890 --lock 1        # 1 = door 1, 2 = door 2
+  python3 an1912_cli.py video --device 1234567890 --seconds 30   # save a short clip
 
 Tokens are kept in ~/.an1912.json (readable only by you).
 """
 import argparse, base64, hashlib, hmac, http.cookiejar, json, os, sys, time
 import urllib.parse, urllib.request
+
+# The video code lives with the Home Assistant integration; it only needs the
+# standard library, so load it straight from the integration folder.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "custom_components", "an1912"))
 
 DEFAULT_HOST = "15.134.91.165"   # "SERVER 4" (AU) API host seen in the capture
 STATE = os.path.expanduser("~/.an1912.json")
@@ -118,6 +124,55 @@ def refresh(c, st):
     st["refreshed"] = int(time.time())
     save(st)
 
+def device_entries(c, st):
+    """Log in to UserSys and return the raw dev_list entries."""
+    tok = check("get_login_sso_token", c.sso_token("UserSys"))["sso_token"]
+    check("user_login_sso", c.usersys_login_sso(st["user_id"], st.get("country", "AU"), tok))
+    return c.dev_list().get("dev_list") or []
+
+def video(c, st, device, seconds, out_base):
+    import asyncio
+    import video as v   # custom_components/an1912/video.py
+
+    entries = device_entries(c, st)
+    entry = next((d for d in entries if str(d.get("dev_id")) == str(device)), None)
+    if entry is None:
+        raise SystemExit(f"Device {device} isn't in your device list: {[d.get('dev_id') for d in entries]}")
+    target = v.RelayTarget.from_dev_list_entry(entry)
+    print(f"relay {target.relay_host}:{target.relay_port}  nvs_id {target.nvs_id}  "
+          f"shared={target.shared}  user {v.relay_user_name(st['user_id'], target.shared)}")
+    dump = []
+
+    async def run():
+        sess = v.VideoSession(target, st["user_id"], st["lc_sess_key"] + "\n", debug_dump=dump)
+        await sess.connect()
+        print("relay accepted the camera connection; asking for video")
+        out = None
+        try:
+            async for fr in sess.frames(seconds):
+                if out is None:
+                    name = f"{out_base}.{'h265' if fr.codec == 'hevc' else 'h264'}"
+                    out = open(name, "wb")
+                    print(f"first frame: {fr.codec} key={fr.keyframe} {len(fr.data)} bytes, "
+                          f"starts {fr.data[:16].hex()}  -> writing {name}")
+                out.write(fr.data)
+        finally:
+            if out:
+                out.close()
+            s = sess.stats
+            print(f"received {s.total_bytes} bytes, {s.video_frames} video frames "
+                  f"({s.video_bytes} bytes), message types {dict(sorted(s.messages.items()))}")
+
+    try:
+        asyncio.run(run())
+    except v.VideoError as err:
+        print(f"video failed: {err}")
+    finally:
+        with open(out_base + "_debug.txt", "w") as f:
+            for m in dump:
+                f.write(m.hex() + "\n")
+        print(f"debug dump (first bytes of each message, no secrets): {out_base}_debug.txt")
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default=DEFAULT_HOST)
@@ -134,6 +189,10 @@ def main():
     o = sub.add_parser("open")
     o.add_argument("--device", required=True)
     o.add_argument("--lock", type=int, choices=(1, 2), required=True)
+    vd = sub.add_parser("video")
+    vd.add_argument("--device", required=True)
+    vd.add_argument("--seconds", type=float, default=30)
+    vd.add_argument("--out", default="an1912_video")
     a = ap.parse_args()
     c = Client(a.host)
 
@@ -151,9 +210,7 @@ def main():
     elif a.cmd == "devices":
         st = load()
         refresh(c, st)
-        tok = check("get_login_sso_token", c.sso_token("UserSys"))["sso_token"]
-        check("user_login_sso", c.usersys_login_sso(st["user_id"], st.get("country", "AU"), tok))
-        for d in c.dev_list().get("dev_list") or []:
+        for d in device_entries(c, st):
             print(f"{d.get('dev_id')}  {d.get('dev_name')}  online={d.get('dev_online')}")
     elif a.cmd == "open":
         st = load()
@@ -162,6 +219,10 @@ def main():
         check("VisualDoorBell login_sso", c.doorbell_login_sso(tok))
         check("door_bell_unlock", c.unlock(st["user_id"], st["lc_sess_key"], a.device, a.lock))
         print(f"Door {a.lock} open command accepted.")
+    elif a.cmd == "video":
+        st = load()
+        refresh(c, st)                                     # the ticket is keyed by the new lc_sess_key
+        video(c, st, a.device, a.seconds, a.out)
 
 if __name__ == "__main__":
     main()
