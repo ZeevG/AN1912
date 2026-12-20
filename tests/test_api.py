@@ -57,13 +57,13 @@ async def test_rotated_token_is_returned(cloud):
 
 
 async def test_device_list(cloud):
-    _, devices = await AN1912Client(cloud.host).list_devices(USER_ID, "tok-1")
+    _, devices = await AN1912Client(cloud.host).list_devices(USER_ID, "tok-1", "AU")
     assert [(d.device_id, d.name) for d in devices] == [(DEVICE_ID, "Front gate intercom")]
 
 
 async def test_device_list_unavailable(cloud):
     cloud.device_list_works = False
-    session, devices = await AN1912Client(cloud.host).list_devices(USER_ID, "tok-1")
+    session, devices = await AN1912Client(cloud.host).list_devices(USER_ID, "tok-1", "AU")
     assert devices == []
     assert session.auto_login_token == "tok-1"
 

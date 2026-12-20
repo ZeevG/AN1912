@@ -8,6 +8,7 @@ Usage:
   python3 an1912_cli.py sms-request --phone 0438xxxxxx          # texts you a code
   python3 an1912_cli.py sms-login --phone 0438xxxxxx --code 123456
   python3 an1912_cli.py refresh                                  # new session, no SMS
+  python3 an1912_cli.py devices                                  # list intercoms
   python3 an1912_cli.py open --device 1234567890 --lock 1        # 1 = door 1, 2 = door 2
 
 Tokens are kept in ~/.an1912.json (readable only by you).
@@ -66,6 +67,16 @@ class Client:
     def doorbell_login_sso(self, token):
         return self._call("/VisualDoorBell/user/login_sso", {"token": token, "app_id": APP_ID, "timestamp": now()})
 
+    def usersys_login_sso(self, user_id, country, token):
+        key = base64.encodebytes(hashlib.sha1(b"").digest())   # SMS accounts: empty password
+        sig = base64.encodebytes(hmac.new(key, user_id.encode(), hashlib.sha1).digest()).decode()
+        return self._call("/User-Sys/user_login_sso.do", {
+            "userid": user_id, "validate_code": "", "phone_key": "doorintercom_cli",
+            "os_type": "android", "country": country, "sso_token": token, "signature": sig})
+
+    def dev_list(self):
+        return self._call("/User-Sys/get_dev_list.do", {"group_id": "-1"})
+
     def unlock(self, user_id, sess_key, device_id, lock_id, sub_id=""):
         ts = now()
         key = sess_key + "\n"          # SMS accounts: lc_sess_key plus newline (app shows key length 29)
@@ -119,6 +130,7 @@ def main():
         if name == "sms-login":
             s.add_argument("--code", required=True)
     sub.add_parser("refresh")
+    sub.add_parser("devices")
     o = sub.add_parser("open")
     o.add_argument("--device", required=True)
     o.add_argument("--lock", type=int, choices=(1, 2), required=True)
@@ -136,6 +148,13 @@ def main():
         print(f"Saved login to {STATE}.")
     elif a.cmd == "refresh":
         refresh(c, load())
+    elif a.cmd == "devices":
+        st = load()
+        refresh(c, st)
+        tok = check("get_login_sso_token", c.sso_token("UserSys"))["sso_token"]
+        check("user_login_sso", c.usersys_login_sso(st["user_id"], st.get("country", "AU"), tok))
+        for d in c.dev_list().get("dev_list") or []:
+            print(f"{d.get('dev_id')}  {d.get('dev_name')}  online={d.get('dev_online')}")
     elif a.cmd == "open":
         st = load()
         refresh(c, st)                                     # fresh session + cookie, like the app

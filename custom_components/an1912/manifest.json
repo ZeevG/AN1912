@@ -1,12 +1,14 @@
 {
   "domain": "an1912",
   "name": "Aristel AN1912 Door Intercom",
-  "codeowners": ["@ZeevG"],
+  "codeowners": [
+    "@ZeevG"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/ZeevG/AN1912",
   "integration_type": "device",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/ZeevG/AN1912/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

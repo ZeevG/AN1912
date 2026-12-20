@@ -33,7 +33,7 @@ class FakeCloud:
         r.add_post("/UserWebClient/auth/login_auto", self.login_auto)
         r.add_get("/UserWebClient/auth/get_login_sso_token", self.sso_token)
         r.add_post("/VisualDoorBell/user/login_sso", self.doorbell_login_sso)
-        r.add_post("/User-Sys/user/login_sso", self.usersys_login_sso)
+        r.add_post("/User-Sys/user_login_sso.do", self.usersys_login_sso)
         r.add_post("/User-Sys/get_dev_list.do", self.dev_list)
         r.add_post("/VisualDoorBell/user/door_bell_unlock", self.unlock)
 
@@ -85,17 +85,22 @@ class FakeCloud:
 
     async def usersys_login_sso(self, request):
         s = self._session(request)
-        if s:
-            s["usersys"] = True
-        return web.json_response({"result": 0 if s else -11002})
+        f = await request.post()
+        key = base64.encodebytes(hashlib.sha1(b"").digest())
+        want = base64.encodebytes(hmac.new(key, f["userid"].encode(), hashlib.sha1).digest()).decode()
+        if not s or f["sso_token"] != "sso-UserSys" or f["signature"] != want or f["validate_code"] != "":
+            return web.json_response({"result": -11002})
+        s["usersys"] = True
+        return web.json_response({"result": 0, "normal_dev": -2})
 
     async def dev_list(self, request):
         if not self.device_list_works:
             return web.Response(status=404, text="<html>Not Found</html>")
         s = self._session(request)
-        if not s or not s["usersys"]:
+        f = await request.post()
+        if not s or not s["usersys"] or f["group_id"] != "-1":
             return web.json_response({"result": -11002})
-        return web.json_response({"result": 0, "dev_list": self.devices})
+        return web.json_response({"dev_list": self.devices, "sh_gateway_list": []})
 
     async def unlock(self, request):
         s = self._session(request)

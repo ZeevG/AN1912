@@ -108,7 +108,7 @@ class AN1912ConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 # list_devices renews the login, which also proves the token works.
                 self._session, self._devices = await client.list_devices(
-                    self._user_id, self._session.auto_login_token
+                    self._user_id, self._session.auto_login_token, self._country
                 )
             except AN1912AuthError:
                 errors["base"] = "invalid_code"

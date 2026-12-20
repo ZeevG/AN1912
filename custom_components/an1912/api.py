@@ -22,6 +22,7 @@ import hmac
 import json
 import logging
 import time
+import uuid
 from typing import Any
 
 import aiohttp
@@ -74,6 +75,18 @@ def sign(key: str, msg: str) -> str:
     """Return base64(HMAC-SHA1(key, msg)) without line wrapping."""
     digest = hmac.new(key.encode(), msg.encode(), hashlib.sha1).digest()
     return base64.b64encode(digest).decode()
+
+
+def usersys_login_signature(user_id: str, password: str = "", validate_code: str = "") -> str:
+    """Signature for User-Sys/user_login_sso.do.
+
+    base64(HMAC-SHA1(key=base64(sha1(password)), msg=userid + validate_code)),
+    where both base64 strings use Android's default flag and so end in a
+    newline. SMS accounts log in with an empty password and code.
+    """
+    key = base64.encodebytes(hashlib.sha1(password.encode()).digest())
+    digest = hmac.new(key, (user_id + validate_code).encode(), hashlib.sha1).digest()
+    return base64.encodebytes(digest).decode()
 
 
 def user_id_from_phone(phone: str, dial_code: str) -> str:
@@ -220,17 +233,25 @@ class AN1912Client:
 
     # ---- Devices -----------------------------------------------------
 
-    async def list_devices(self, user_id: str, auto_login_token: str) -> tuple[Session, list[Device]]:
-        """Return the intercoms on the account, best effort.
+    async def list_devices(
+        self, user_id: str, auto_login_token: str, country: str
+    ) -> tuple[Session, list[Device]]:
+        """Return the intercoms on the account, including ones shared to it.
 
-        The exact device-list request for SMS accounts has not been captured
-        yet, so this tries the call the app's code uses and returns an empty
-        list if the cloud doesn't answer with one. The config flow then asks
-        for the device id instead.
+        Mirrors the app's SMS-login path (UserSysClient.RequestUserLogin with
+        isPhoneSMSLogin=1, then RequestGetDevList(-1)):
+
+        1. ``login_auto`` for the web session.
+        2. ``get_login_sso_token?sys_name=UserSys``.
+        3. ``User-Sys/user_login_sso.do`` with that token. SMS accounts have
+           no password, so the signature is keyed by base64(sha1("")).
+        4. ``User-Sys/get_dev_list.do`` with ``group_id=-1`` (all groups).
+
+        Returns an empty list if the cloud refuses any of the device-list
+        steps, so the config flow can fall back to asking for the id.
         """
         async with self._new_http() as http:
             session = await self._login_auto(http, user_id, auto_login_token)
-            devices: list[Device] = []
             try:
                 sso = await self._call(
                     http,
@@ -238,26 +259,40 @@ class AN1912Client:
                     "/UserWebClient/auth/get_login_sso_token",
                     query={"sys_name": "UserSys"},
                 )
-                if sso.get("result") == 0 and sso.get("sso_token"):
-                    await self._call(
-                        http,
-                        "UserSys login_sso",
-                        "/User-Sys/user/login_sso",
-                        form={"token": sso["sso_token"], "app_id": APP_ID, "timestamp": _now()},
-                    )
-                data = await self._call(
-                    http, "get_dev_list", "/User-Sys/get_dev_list.do", form={"group_id": "0"}
+                if sso.get("result") != 0 or not sso.get("sso_token"):
+                    raise AN1912Error("get_login_sso_token UserSys", sso.get("result"))
+                login = await self._call(
+                    http,
+                    "user_login_sso",
+                    "/User-Sys/user_login_sso.do",
+                    form={
+                        "userid": user_id,
+                        "validate_code": "",
+                        "phone_key": f"doorintercom_{uuid.uuid4()}",
+                        "os_type": "android",
+                        "country": country,
+                        "sso_token": sso["sso_token"],
+                        "signature": usersys_login_signature(user_id),
+                    },
                 )
-                for entry in data.get("dev_list") or []:
-                    dev_id = entry.get("dev_id")
-                    if dev_id is not None:
-                        devices.append(
-                            Device(str(dev_id), entry.get("dev_name") or f"Intercom {dev_id}")
-                        )
+                # The app treats -129 as success here too.
+                if login.get("result") not in (0, -129):
+                    raise AN1912Error("user_login_sso", login.get("result"))
+                data = await self._call(
+                    http, "get_dev_list", "/User-Sys/get_dev_list.do", form={"group_id": "-1"}
+                )
             except AN1912ConnectionError:
                 raise
             except AN1912Error as err:
-                _LOGGER.debug("Device list not available: %s", err)
+                _LOGGER.warning("Couldn't read the intercom list: %s", err)
+                return session, []
+            devices = [
+                Device(str(entry["dev_id"]), entry.get("dev_name") or f"Intercom {entry['dev_id']}")
+                for entry in data.get("dev_list") or []
+                if entry.get("dev_id") is not None
+            ]
+            if not devices:
+                _LOGGER.warning("Intercom list was empty (reply keys: %s)", sorted(data))
             return session, devices
 
     # ---- Gate --------------------------------------------------------
