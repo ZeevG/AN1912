@@ -34,7 +34,7 @@ The SMS login gives a 7-day auto-login token. The integration stores it in the c
 - Each button press makes 4 small HTTP requests to the cloud (renew login, get a doorbell token, log in to the doorbell service, unlock). Nothing is polled, so it uses almost no data.
 - The cloud API is plain HTTP on port 8080, as the phone app uses it.
 - Video only runs for 30 seconds after you press **Show live video**, because the intercom is on 4G data (about 2.5 MB per preview at 1080p). Opening the camera, dashboards and still images never start it; between previews the camera shows the last frame. Pressing the button again while a preview runs does nothing.
-- Video needs `ffmpeg`, which Home Assistant OS and the container image include. It turns the intercom's H.265 stream into JPEG frames (4 per second) for the camera.
+- Video needs `ffmpeg`, which Home Assistant OS and the container image include. It turns the intercom's H.265 stream into JPEG frames for the camera at the intercom's own rate, about 12 per second.
 - Doorbell ring alerts aren't supported yet.
 
 ## Debugging
