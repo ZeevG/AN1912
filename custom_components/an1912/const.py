@@ -24,6 +24,8 @@ LOCK_VEHICLE = 2
 TOKEN_RENEW_INTERVAL_HOURS = 24
 
 # Video preview: how long one button press streams for (the intercom is on
-# 4G data, so video never runs unattended), and the frame rate shown in HA.
+# 4G data, so video never runs unattended).
 PREVIEW_SECONDS = 30
-PREVIEW_FPS = 4
+# Every frame the intercom sends (about 12 per second) is passed on; this is
+# only how often the camera's MJPEG stream checks for a new one.
+PREVIEW_FPS = 15

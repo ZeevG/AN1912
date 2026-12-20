@@ -22,7 +22,6 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_USER_ID,
     DEFAULT_COUNTRY,
-    PREVIEW_FPS,
     PREVIEW_SECONDS,
 )
 from .video import RELAY_PORT, RelayTarget, VideoError, VideoSession
@@ -187,8 +186,8 @@ class VideoPreview:
             codec,
             "-i",
             "pipe:0",
-            "-vf",
-            f"fps={PREVIEW_FPS}",
+            "-fps_mode",
+            "passthrough",  # one JPEG per intercom frame, no duplicates
             "-q:v",
             "5",
             "-f",
