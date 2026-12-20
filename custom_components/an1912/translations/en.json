@@ -20,16 +20,22 @@
       "sms": {
         "title": "Enter the SMS code",
         "description": "A code was sent to {user_id}.",
-        "data": { "sms_code": "SMS code" }
+        "data": {
+          "sms_code": "SMS code"
+        }
       },
       "device": {
         "title": "Choose your intercom",
-        "data": { "device_id": "Intercom" }
+        "data": {
+          "device_id": "Intercom"
+        }
       },
       "device_manual": {
         "title": "Enter the intercom's device ID",
         "description": "The intercom list couldn't be read from the cloud. Enter the device ID, the number shown under the intercom's name in the Door Intercom app.",
-        "data": { "device_id": "Device ID" }
+        "data": {
+          "device_id": "Device ID"
+        }
       },
       "reauth_confirm": {
         "title": "Log in again",
@@ -38,7 +44,9 @@
       "reauth_sms": {
         "title": "Enter the SMS code",
         "description": "A code was sent to {user_id}.",
-        "data": { "sms_code": "SMS code" }
+        "data": {
+          "sms_code": "SMS code"
+        }
       }
     },
     "error": {
@@ -56,8 +64,20 @@
   },
   "entity": {
     "button": {
-      "open_pedestrian_gate": { "name": "Open pedestrian gate" },
-      "open_vehicle_gate": { "name": "Open vehicle gate" }
+      "open_pedestrian_gate": {
+        "name": "Open pedestrian gate"
+      },
+      "open_vehicle_gate": {
+        "name": "Open vehicle gate"
+      },
+      "start_video": {
+        "name": "Show live video"
+      }
+    },
+    "camera": {
+      "preview": {
+        "name": "Live video"
+      }
     }
   }
 }

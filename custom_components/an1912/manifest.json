@@ -1,6 +1,9 @@
 {
   "domain": "an1912",
   "name": "Aristel AN1912 Door Intercom",
+  "after_dependencies": [
+    "ffmpeg"
+  ],
   "codeowners": [
     "@ZeevG"
   ],
@@ -10,5 +13,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/ZeevG/AN1912/issues",
   "requirements": [],
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

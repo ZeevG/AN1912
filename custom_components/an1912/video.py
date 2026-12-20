@@ -98,9 +98,10 @@ class RelayTarget:
     relay_port: int = RELAY_PORT
 
     @classmethod
-    def from_dev_list_entry(cls, entry: dict) -> "RelayTarget":
+    def from_dev_list_entry(cls, entry: dict, port: int = RELAY_PORT) -> "RelayTarget":
         """Build from one ``dev_list`` entry of ``get_dev_list.do``."""
         return cls(
+            relay_port=port,
             device_id=int(entry["dev_id"]),
             serial=str(entry["dev_sn"]),
             nvs_id=int(entry["dev_nvs"]),
