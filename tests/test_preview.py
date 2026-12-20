@@ -88,3 +88,34 @@ async def test_button_runs_a_short_preview(hass: HomeAssistant, cloud, entry, so
     assert hass.states.get(CAMERA).state == "idle"
     assert relay.requests[0] == v.VIF_VIDEO_START
     server.close()
+
+
+async def test_opening_live_view_starts_preview(
+    hass: HomeAssistant, cloud, entry, socket_enabled, hass_client
+):
+    relay = Relay(_sample_hevc())
+    server = await asyncio.start_server(relay.handle, "127.0.0.1", 0)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    preview = entry.runtime_data.preview
+    preview.relay_port = server.sockets[0].getsockname()[1]
+    client = await hass_client()
+
+    # a still image (dashboard card) never opens the video
+    resp = await client.get(f"/api/camera_proxy/{CAMERA}")
+    assert not preview.active
+    assert not relay.requests
+
+    # the popup's live view asks for MJPEG, which starts a preview
+    resp = await client.get(f"/api/camera_proxy_stream/{CAMERA}")
+    assert resp.status == 200
+    first = await asyncio.wait_for(resp.content.read(20000), 10)
+    assert b"--frameboundary" in first and b"\xff\xd8" in first
+    assert preview.active
+    assert relay.requests[0] == v.VIF_VIDEO_START
+    resp.close()
+
+    await preview.stop()
+    await hass.async_block_till_done()
+    server.close()
