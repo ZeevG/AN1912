@@ -1,9 +1,9 @@
 """Short on-demand video previews, turned into JPEG frames with ffmpeg.
 
 The intercom runs on 4G data, so video only flows while a preview is
-running: a button press starts one, it stops by itself after
-PREVIEW_SECONDS, and nothing else (dashboards, the camera's still image)
-ever opens the stream. The last frame stays as the camera's still image.
+running: a button press or opening the camera's live view starts one, it
+stops by itself after PREVIEW_SECONDS, and nothing else (dashboard cards,
+the camera's still image) ever opens the stream. The last frame stays as the camera's still image.
 """
 from __future__ import annotations
 
@@ -81,6 +81,17 @@ class VideoPreview:
             self._hass, self._run(session, seconds), "an1912 video preview"
         )
         self._notify()
+
+    @property
+    def has_fresh_frame(self) -> bool:
+        """True once the current (or last) preview has produced a frame."""
+        return self.last_frame_time is not None and self.last_frame_time >= self._started
+
+    async def wait_for_frame(self, timeout: float) -> None:
+        """Wait until the running preview shows its first frame, or it ends."""
+        deadline = time.monotonic() + timeout
+        while self._running and not self.has_fresh_frame and time.monotonic() < deadline:
+            await asyncio.sleep(0.2)
 
     async def stop(self) -> None:
         """Stop a running preview (used on unload)."""
@@ -206,7 +217,7 @@ class VideoPreview:
         while chunk := await ffmpeg.stdout.read(65536):
             buf += chunk
             for jpeg in split_jpegs(buf):
-                first = self.last_frame_time is None or self.last_frame_time < self._started
+                first = not self.has_fresh_frame
                 self.latest_jpeg = jpeg
                 self.last_frame_time = time.time()
                 if first:

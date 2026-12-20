@@ -6,7 +6,7 @@ An unofficial Home Assistant integration for the Aristel AN1912 4G door intercom
 
 - **Open pedestrian gate** (door 1) button
 - **Open vehicle gate** (door 2) button
-- **Show live video** button and a **Live video** camera: a press streams the intercom's camera for 30 seconds, then stops
+- **Show live video** button and a **Live video** camera: a press, or opening the camera's popup, streams the intercom's camera for 30 seconds, then stops
 
 It talks to the same cloud as the Door Intercom phone app (`my.fun.cam.doorintercom`, the LiveCloud platform). The API was reverse engineered from the app and is not documented or supported by Aristel, so it may stop working if they change their cloud.
 
@@ -33,9 +33,56 @@ The SMS login gives a 7-day auto-login token. The integration stores it in the c
 
 - Each button press makes 4 small HTTP requests to the cloud (renew login, get a doorbell token, log in to the doorbell service, unlock). Nothing is polled, so it uses almost no data.
 - The cloud API is plain HTTP on port 8080, as the phone app uses it.
-- Video only runs for 30 seconds after you press **Show live video**, because the intercom is on 4G data (about 2.5 MB per preview at 1080p). Opening the camera, dashboards and still images never start it; between previews the camera shows the last frame. Pressing the button again while a preview runs does nothing.
+- Video only runs for 30 seconds after you press **Show live video** or open the **Live video** camera's popup, because the intercom is on 4G data (about 2.5 MB per preview at 1080p). Dashboard cards and still images never start it; between previews the camera shows the last frame. Starting again while a preview runs does nothing, and the popup stops updating after 30 seconds even if it stays open (close and reopen it for another 30 seconds).
+- Don't show the camera on a dashboard with `camera_view: live`: that opens the live view on every page load and would start a preview each time.
 - Video needs `ffmpeg`, which Home Assistant OS and the container image include. It turns the intercom's H.265 stream into JPEG frames for the camera at the intercom's own rate, about 12 per second.
 - Doorbell ring alerts aren't supported yet.
+
+## Simple dashboard
+
+Three big buttons: tap a gate to open it, tap **Live video** to open a popup with 30 seconds of video. Add a card, choose **Manual**, and paste this. Replace `an1912_intercom` with your device's entity prefix (see Settings > Devices).
+
+```yaml
+type: grid
+columns: 3
+square: true
+cards:
+  - type: button
+    name: Pedestrian gate
+    icon: mdi:gate
+    entity: button.an1912_intercom_open_pedestrian_gate
+    show_state: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.an1912_intercom_open_pedestrian_gate
+    hold_action:
+      action: none
+  - type: button
+    name: Vehicle gate
+    icon: mdi:garage-variant
+    entity: button.an1912_intercom_open_vehicle_gate
+    show_state: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.an1912_intercom_open_vehicle_gate
+    hold_action:
+      action: none
+  - type: button
+    name: Live video
+    icon: mdi:cctv
+    entity: camera.an1912_intercom_live_video
+    show_state: false
+    tap_action:
+      action: more-info
+    hold_action:
+      action: none
+```
+
+To ask before a gate opens, add `confirmation: true` under its `tap_action`.
 
 ## Debugging
 

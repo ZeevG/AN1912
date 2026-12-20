@@ -1,20 +1,28 @@
 """Camera entity for the AN1912 video preview.
 
-It never opens the intercom's video by itself: the "Show live video" button
-starts a 30-second preview, and this entity shows its frames. Between
-previews it shows the last frame.
+Still images (dashboard cards) never open the intercom's video. A preview
+of 30 seconds starts when the "Show live video" button is pressed, or when
+someone opens the camera's live view (the more-info popup), which asks for
+an MJPEG stream. Between previews it shows the last frame.
 """
 from __future__ import annotations
+
+import logging
 
 from aiohttp import web
 
 from homeassistant.components.camera import Camera
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import AN1912ConfigEntry
 from .const import CONF_DEVICE_ID, CONF_DEVICE_NAME, DOMAIN, PREVIEW_FPS
+
+_LOGGER = logging.getLogger(__name__)
+
+FIRST_FRAME_TIMEOUT = 15
 
 
 async def async_setup_entry(
@@ -71,5 +79,17 @@ class AN1912PreviewCamera(Camera):
     async def handle_async_mjpeg_stream(
         self, request: web.Request
     ) -> web.StreamResponse | None:
-        """Serve the latest frames as MJPEG. Never starts the video."""
+        """Serve frames as MJPEG, starting a 30-second preview if none is running.
+
+        Home Assistant asks for this stream when the camera's popup opens, so
+        opening the popup is enough to see live video. The preview still
+        stops after 30 seconds even if the popup stays open.
+        """
+        if not self._preview.active:
+            try:
+                await self._preview.start()
+            except HomeAssistantError as err:
+                _LOGGER.warning("Couldn't start the AN1912 video: %s", err)
+            # Don't flash the old frame (or end the stream for lack of one).
+            await self._preview.wait_for_frame(FIRST_FRAME_TIMEOUT)
         return await self.handle_async_still_stream(request, self.frame_interval)
